@@ -13,7 +13,11 @@ import { JwtGuard } from '../auth/jwt.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
-import type { CreateStaffDto, UpdateStaffDto } from './staff.dto';
+import type {
+  CreateStaffDto,
+  UpdateStaffDto,
+  EmployeeProfileInput,
+} from './staff.dto';
 
 @UseGuards(JwtGuard, RolesGuard)
 @Controller('admin/staff')
@@ -57,5 +61,23 @@ export class StaffController {
     @Body('password') password: string,
   ) {
     return this.staffService.resetPassword(user.role, id, password);
+  }
+
+  // Upsert an employee's full profile. ADMIN only (sensitive KYC/bank data).
+  @Roles('ADMIN')
+  @Patch(':id/profile')
+  updateProfile(@Param('id') id: string, @Body() body: EmployeeProfileInput) {
+    return this.staffService.upsertProfile(id, body);
+  }
+
+  // Reveal ONE sensitive field in full — the "eye" button. ADMIN only.
+  // e.g. GET /admin/staff/:id/reveal?field=aadhaar
+  @Roles('ADMIN')
+  @Get(':id/reveal')
+  reveal(
+    @Param('id') id: string,
+    @Query('field') field: 'aadhaar' | 'pan' | 'bankAccount',
+  ) {
+    return this.staffService.revealSensitive(id, field);
   }
 }

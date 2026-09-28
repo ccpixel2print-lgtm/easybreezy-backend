@@ -121,10 +121,65 @@ model User {
 
   // ---- money model (employees only) ----
   payoutRatePercent  Int?        // per-employee payout % of serviceAmount; null => use global default
+  employeeProfile    EmployeeProfile?
   walletEntries      WalletLedger[]
 
   otpTokens      OtpToken[]
   notifications      Notification[]
+}
+
+model EmployeeProfile {
+  id                    String   @id @default(uuid())
+  userId                String   @unique
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Personal
+  dateOfBirth           DateTime?
+  alternatePhone        String?
+
+  // Addresses
+  commAddressLine1      String?
+  commAddressLine2      String?
+  commCity              String?
+  commState             String?
+  commPincode           String?
+
+  permAddressLine1      String?
+  permAddressLine2      String?
+  permCity              String?
+  permState             String?
+  permPincode           String?
+  permSameAsComm        Boolean  @default(false)
+
+  // KYC — sensitive (encrypted at rest). *Enc = ciphertext; *Last4 = plaintext tail for masked display.
+  aadhaarEnc            String?
+  aadhaarLast4          String?
+  panEnc                String?
+  panLast4              String?   // last 4 of PAN for masked display
+
+  // Bank / payout — account number encrypted; IFSC + names are not sensitive
+  bankAccountEnc        String?
+  bankAccountLast4      String?
+  bankIfsc              String?
+  bankName              String?
+  bankBranch            String?
+  accountHolderName     String?
+  upiId                 String?
+
+  // Work profile
+  yearsOfExperience     Int?
+  bio                   String?   // free-text: experience, skills notes
+  joinedOn              DateTime?
+
+  // Emergency contact
+  emergencyContactName  String?
+  emergencyContactPhone String?
+
+  // KYC verification status (admin-managed)
+  kycStatus             String   @default("pending") // pending | verified | rejected
+
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 }
 
 model OtpToken {
