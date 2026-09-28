@@ -9,6 +9,7 @@ COPY prisma ./prisma
 RUN npm ci
 COPY . .
 RUN npm run build
+RUN npx tsc prisma/seed.prod.ts --outDir dist/prisma --module commonjs --target es2021 --esModuleInterop --skipLibCheck --resolveJsonModule
 
 # ---- runtime stage ----
 FROM node:20-bookworm-slim AS runtime
