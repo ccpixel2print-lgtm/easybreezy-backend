@@ -93,6 +93,21 @@ export class AssignmentsController {
     );
   }
 
+  // ---- Record an incentive (positive ADJUSTMENT credit) ----
+  @Post('employees/:employeeId/wallet/incentive')
+  recordIncentive(
+    @CurrentUser() user: { id: string },
+    @Param('employeeId') employeeId: string,
+    @Body() body: { amount: number; note?: string },
+  ) {
+    return this.assignments.recordEmployeeIncentive(
+      employeeId,
+      body.amount,
+      body.note,
+      user.id,
+    );
+  }
+
   // ---- Set an employee's per-employee payout rate (null => use global) ----
   @Post('employees/:employeeId/payout-rate')
   setPayoutRate(

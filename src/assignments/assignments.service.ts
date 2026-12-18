@@ -386,6 +386,21 @@ export class AssignmentsService {
     });
   }
 
+  async recordEmployeeIncentive(
+    employeeId: string,
+    amount: number,
+    note: string | undefined,
+    actorId: string,
+  ) {
+    await this.ensureEmployeeExists(employeeId);
+    return this.wallet.recordIncentive({
+      employeeId,
+      amount,
+      note,
+      createdById: actorId,
+    });
+  }
+
   async setEmployeePayoutRate(
     employeeId: string,
     payoutRatePercent: number | null,

@@ -189,6 +189,36 @@ export class WalletService {
   }
 
   /**
+   * Record an incentive/bonus for an employee. Stored as a positive
+   * ADJUSTMENT entry (credit); the balance is always SUM(amount), so no
+   * separate balance math is needed.
+   */
+  async recordIncentive(params: {
+    employeeId: string;
+    amount: number; // positive paise to credit
+    note?: string;
+    createdById: string;
+  }) {
+    const { employeeId, amount, note, createdById } = params;
+    // WalletLedger.amount is a 32-bit Int column.
+    if (!Number.isInteger(amount) || amount <= 0 || amount > 2_147_483_647) {
+      throw new BadRequestException(
+        'Incentive amount must be a positive integer (paise).',
+      );
+    }
+    const trimmed = note?.trim();
+    return this.prisma.walletLedger.create({
+      data: {
+        employeeId,
+        type: 'ADJUSTMENT',
+        amount, // positive = credit
+        note: `Incentive: ${trimmed ?? ''}`.trim(),
+        createdById,
+      },
+    });
+  }
+
+  /**
    * Reverse a completed job's credit (refund/cancellation clawback).
    * Stored as a negative amount tied to the booking.
    * Idempotent per booking via @@unique([bookingId, type]).
