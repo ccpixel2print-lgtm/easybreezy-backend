@@ -52,6 +52,46 @@ export class OrdersService {
     return fee.value; // FLAT paise
   }
 
+  /**
+   * Split `totalTax` (paise) across bookings in proportion to their pre-tax
+   * `weights` (paise) using the largest-remainder method, so the shares sum
+   * EXACTLY to `totalTax`. Exact integer math via BigInt (no float drift).
+   * Ties on the remainder go to the earlier booking. Zero total weight => all 0.
+   */
+  private distributeTax(totalTax: number, weights: number[]): number[] {
+    const totalWeight = weights.reduce((s, w) => s + w, 0);
+    if (totalTax <= 0 || totalWeight <= 0) return weights.map(() => 0);
+
+    const tax = BigInt(totalTax);
+    const sum = BigInt(totalWeight);
+    const parts = weights.map((w, index) => {
+      const numerator = tax * BigInt(w);
+      return {
+        index,
+        floor: numerator / sum,
+        remainder: numerator % sum,
+      };
+    });
+
+    const floorSum = parts.reduce((s, p) => s + p.floor, 0n);
+    let leftover = Number(tax - floorSum); // < number of bookings
+
+    const byRemainder = [...parts].sort((a, b) =>
+      a.remainder === b.remainder
+        ? a.index - b.index
+        : a.remainder > b.remainder
+          ? -1
+          : 1,
+    );
+    const shares = parts.map((p) => p.floor);
+    for (const p of byRemainder) {
+      if (leftover <= 0) break;
+      shares[p.index] += 1n;
+      leftover -= 1;
+    }
+    return shares.map((s) => Number(s));
+  }
+
   // Determine the effective unit price (in paise) for a booked item, from DB.
   private resolvePrice(
     pricingType: PricingType,
@@ -194,9 +234,9 @@ export class OrdersService {
       const quantity =
         pricingType === 'HOURLY' ? Math.max(1, item.quantity ?? 1) : 1;
       const serviceAmount = unitPrice * quantity;
-      const taxAmount = Math.round(serviceAmount * gstRate);
-      const totalAmount = serviceAmount + taxAmount;
 
+      // Booking-level tax is filled in below, once the authoritative
+      // order-level tax is known (see distributeTax).
       bookingRows.push({
         serviceId: service.id,
         subServiceId,
@@ -205,8 +245,8 @@ export class OrdersService {
         unitPrice,
         quantity,
         serviceAmount,
-        taxAmount,
-        totalAmount,
+        taxAmount: 0,
+        totalAmount: serviceAmount,
       });
     }
 
@@ -241,6 +281,19 @@ export class OrdersService {
     const taxAmount = Math.round(taxableBase * gstRate);
 
     const totalAmount = taxableBase + taxAmount;
+
+    // Booking-level tax is a distributed share of the authoritative order tax
+    // (proportional to each booking's pre-tax serviceAmount, largest-remainder),
+    // so per-booking tax always sums exactly to order.taxAmount even when fees
+    // or a coupon change the taxable base. Order-level figures are untouched.
+    const taxShares = this.distributeTax(
+      taxAmount,
+      bookingRows.map((b) => b.serviceAmount),
+    );
+    bookingRows.forEach((b, i) => {
+      b.taxAmount = taxShares[i];
+      b.totalAmount = b.serviceAmount + taxShares[i];
+    });
 
     const orderNumber = this.generateNumber('EB');
 
