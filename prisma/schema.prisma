@@ -136,6 +136,8 @@ model EmployeeProfile {
   // Personal
   dateOfBirth           DateTime?
   alternatePhone        String?
+  gender                String?
+  skills                String[]  @default([])
 
   // Addresses
   commAddressLine1      String?

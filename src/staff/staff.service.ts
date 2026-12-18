@@ -17,6 +17,17 @@ import * as bcrypt from 'bcrypt';
 
 const STAFF_ROLES = ['EMPLOYEE', 'SUPERVISOR'] as const;
 
+const ALLOWED_SKILLS: readonly string[] = [
+  'plumber',
+  'electrician',
+  'maid',
+  'deep-cleaning',
+  'ac-service',
+  'bathroom-cleaning',
+  'sofa-cleaning',
+  'kitchen-cleaning',
+];
+
 @Injectable()
 export class StaffService {
   constructor(
@@ -192,6 +203,18 @@ export class StaffService {
     if (input.dateOfBirth !== undefined)
       data.dateOfBirth = input.dateOfBirth ? new Date(input.dateOfBirth) : null;
     setIf('alternatePhone', input.alternatePhone?.trim());
+    setIf('gender', input.gender?.trim());
+
+    // Skills (service slugs)
+    if (input.skills !== undefined) {
+      const skills = Array.isArray(input.skills) ? input.skills : [];
+      for (const skill of skills) {
+        if (!ALLOWED_SKILLS.includes(skill)) {
+          throw new BadRequestException(`Unknown skill: ${String(skill)}`);
+        }
+      }
+      data.skills = skills;
+    }
 
     // Communication address
     setIf('commAddressLine1', input.commAddressLine1?.trim());
@@ -352,10 +375,12 @@ export class StaffService {
       data.phone = dto.phone.trim() || null;
     }
     if (dto.status !== undefined) {
-      if (!['active', 'inactive', 'suspended'].includes(dto.status)) {
+      // Frontend may send uppercase (ACTIVE/INACTIVE); store lowercase.
+      const status = String(dto.status).trim().toLowerCase();
+      if (!['active', 'inactive', 'suspended'].includes(status)) {
         throw new BadRequestException('Invalid status.');
       }
-      data.status = dto.status;
+      data.status = status;
     }
 
     const hasUserChanges = Object.keys(data).length > 0;

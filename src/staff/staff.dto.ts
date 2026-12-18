@@ -4,6 +4,8 @@
 export interface EmployeeProfileInput {
   dateOfBirth?: string; // ISO date, e.g. "1990-05-21"
   alternatePhone?: string;
+  gender?: string;
+  skills?: string[];
 
   commAddressLine1?: string;
   commAddressLine2?: string;
@@ -49,6 +51,8 @@ export interface CreateStaffDto {
 export interface UpdateStaffDto {
   fullName?: string;
   phone?: string;
-  status?: 'active' | 'inactive' | 'suspended';
+  // Case-insensitive; the service normalizes to lowercase.
+  status?:
+    'active' | 'inactive' | 'suspended' | 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
   profile?: EmployeeProfileInput;
 }
