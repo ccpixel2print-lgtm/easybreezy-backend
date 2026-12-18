@@ -116,6 +116,7 @@ export class StaffService {
         status: true,
         createdAt: true,
         payoutRatePercent: true,
+        employeeProfile: { select: { skills: true } },
       },
     });
   }
