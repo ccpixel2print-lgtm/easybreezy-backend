@@ -10,6 +10,7 @@ import { PaymentsService } from '../payments/payments.service';
 import { SettingsService } from '../settings/settings.service';
 import { PricingSettings, ConfigurableFee } from '../settings/settings.types';
 import { NotificationsService } from '../notifications/notifications.service';
+import { CouponsService } from '../coupons/coupons.service';
 
 export interface CheckoutItemInput {
   serviceId: string;
@@ -29,6 +30,7 @@ export interface CheckoutInput {
   pincode: string;
   scheduledDate: string; // ISO date string
   scheduledTimeWindow: string; // e.g. "10:00 AM – 12:00 PM"
+  couponCode?: string; // optional; discount is subtracted from the pre-tax subtotal
 }
 
 @Injectable()
@@ -38,6 +40,7 @@ export class OrdersService {
     private payments: PaymentsService,
     private settings: SettingsService,
     private notifications: NotificationsService,
+    private coupons: CouponsService,
   ) {}
 
   /** Resolve a configurable fee to paise, given the service-charge base. */
@@ -215,8 +218,26 @@ export class OrdersService {
     const platformFee = this.computeFee(pricing.platformFee, subtotal);
     const convenienceFee = this.computeFee(pricing.convenienceFee, subtotal);
 
-    // GST is charged on the full taxable base: service charge + both fees.
-    const taxableBase = subtotal + platformFee + convenienceFee;
+    // Optional coupon: only SUBTRACTS a discount from the pre-tax service
+    // charge. Fees above are still computed on the undiscounted subtotal.
+    // With no coupon, discount is 0 and every figure below is unchanged.
+    let discount = 0;
+    let couponId: string | null = null;
+    let appliedCouponCode: string | null = null;
+    const couponCode = input.couponCode?.trim();
+    if (couponCode) {
+      const applied = await this.coupons.validateAndCompute(
+        couponCode,
+        customerId,
+        subtotal,
+      );
+      discount = applied.discount;
+      couponId = applied.couponId;
+      appliedCouponCode = applied.code;
+    }
+
+    // GST is charged on the full taxable base: (service charge - discount) + both fees.
+    const taxableBase = subtotal - discount + platformFee + convenienceFee;
     const taxAmount = Math.round(taxableBase * gstRate);
 
     const totalAmount = taxableBase + taxAmount;
@@ -243,8 +264,20 @@ export class OrdersService {
           convenienceFee,
           taxAmount,
           totalAmount,
+          couponCode: appliedCouponCode,
+          discountAmount: discount,
         },
       });
+
+      // Record the redemption + bump usage in the same transaction as the order.
+      if (couponId) {
+        await this.coupons.redeem(tx, {
+          couponId,
+          userId: customerId,
+          orderId: created.id,
+          amount: discount,
+        });
+      }
 
       for (const b of bookingRows) {
         await tx.booking.create({

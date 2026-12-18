@@ -7,6 +7,7 @@ import { PaymentsModule } from '../payments/payments.module';
 import { SettingsModule } from '../settings/settings.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { QuotesModule } from '../quotes/quotes.module';
+import { CouponsModule } from '../coupons/coupons.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { QuotesModule } from '../quotes/quotes.module';
     SettingsModule,
     NotificationsModule,
     QuotesModule,
+    CouponsModule,
   ],
   controllers: [OrdersController],
   providers: [OrdersService],

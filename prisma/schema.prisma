@@ -229,6 +229,10 @@ model Order {
   convenienceFee Int  @default(0)
   totalAmount   Int
 
+  // coupon applied at checkout (discount is subtracted from the pre-tax subtotal)
+  couponCode     String?
+  discountAmount Int  @default(0) // paise
+
   placedAt      DateTime     @default(now())
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
@@ -239,6 +243,36 @@ model Order {
   payments      Payment[]
 
   @@index([customerId])
+}
+
+model Coupon {
+  id                 String   @id @default(uuid())
+  code               String   @unique // stored uppercase
+  discountType       String   // 'FLAT' | 'PERCENT'
+  discountValue      Int      // paise if FLAT; whole-number percent if PERCENT
+  minOrderValue      Int      @default(0) // paise; 0 = no minimum
+  maxTotalUses       Int?     // null = unlimited
+  maxUsesPerCustomer Int?     // null = unlimited
+  totalUses          Int      @default(0)
+  active             Boolean  @default(true)
+  startsAt           DateTime?
+  endsAt             DateTime?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  redemptions        CouponRedemption[]
+}
+
+model CouponRedemption {
+  id        String   @id @default(uuid())
+  couponId  String
+  coupon    Coupon   @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  userId    String
+  orderId   String
+  amount    Int      // paise discount applied
+  createdAt DateTime @default(now())
+
+  @@index([couponId, userId])
 }
 
 model Booking {

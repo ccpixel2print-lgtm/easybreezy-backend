@@ -17,6 +17,7 @@ import { CatalogAdminModule } from './catalog-admin/catalog-admin.module';
 import { SettingsModule } from './settings/settings.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { QuotesModule } from './quotes/quotes.module';
+import { CouponsModule } from './coupons/coupons.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { QuotesModule } from './quotes/quotes.module';
     SettingsModule,
     NotificationsModule,
     QuotesModule,
+    CouponsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
